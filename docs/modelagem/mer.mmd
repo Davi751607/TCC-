@@ -1,0 +1,127 @@
+erDiagram
+    cliente ||--o| usuario : autentica
+    cliente ||--o{ ordem_servico : solicita
+    veiculo ||--o{ ordem_servico : recebe
+    ordem_servico ||--|{ ocorrencia : registra
+    usuario |o--o{ ocorrencia : executa
+    ocorrencia ||--o| orcamento : formaliza
+    orcamento ||--|{ item_orcamento : discrimina
+    peca |o--o{ item_orcamento : identifica
+    ocorrencia ||--o| resposta_orcamento : documenta
+    orcamento ||--o| resposta_orcamento : recebe
+    ocorrencia ||--o{ peca_ocorrencia : quantifica
+    peca ||--o{ peca_ocorrencia : participa
+    ocorrencia ||--o{ evidencia : fundamenta
+    usuario ||--o{ evidencia : envia
+    ocorrencia ||--o{ evento_outbox : origina
+    evento_outbox ||--o{ evento_processado : processado_por
+    evento_outbox ||--o| notificacao : motiva
+
+    cliente {
+        bigint id PK
+        text nome
+    }
+
+    usuario {
+        bigint id PK
+        text nome
+        text login UK
+        text senha_hash
+        text perfil
+        bigint cliente_id FK, UK
+    }
+
+    veiculo {
+        bigint id PK
+        text placa UK
+    }
+
+    ordem_servico {
+        bigint id PK
+        bigint cliente_id FK
+        bigint veiculo_id FK
+        timestamptz solicitada_em
+    }
+
+    ocorrencia {
+        bigint os_id PK, FK
+        integer sequencia PK
+        text tipo
+        text estado_apos
+        text descricao
+        timestamptz ocorrida_em
+        timestamptz registrada_em
+        bigint usuario_id FK
+        numeric valor_pago "Somente na confirmação"
+        text forma_pagamento "Pix, dinheiro ou cartão"
+    }
+
+    orcamento {
+        bigint os_id PK, FK
+        integer sequencia PK, FK
+        integer versao
+    }
+
+    peca {
+        bigint id PK
+        text codigo UK
+        text nome
+    }
+
+    item_orcamento {
+        bigint os_id PK, FK
+        integer seq_orcamento PK, FK
+        integer item PK
+        text descricao
+        bigint peca_id FK
+        numeric quantidade
+        numeric valor_unitario
+    }
+
+    resposta_orcamento {
+        bigint os_id PK, FK
+        integer sequencia PK, FK
+        integer seq_orcamento FK
+    }
+
+    peca_ocorrencia {
+        bigint os_id PK, FK
+        integer sequencia PK, FK
+        bigint peca_id PK, FK
+        numeric quantidade
+    }
+
+    evidencia {
+        bigint id PK
+        bigint os_id FK
+        integer sequencia FK
+        bigint enviada_por FK
+        timestamptz enviada_em
+        text chave_objeto UK
+        text tipo_mime
+        bigint tamanho_bytes
+    }
+
+    evento_outbox {
+        uuid evento_id PK
+        bigint os_id FK
+        integer sequencia FK
+        text tipo
+        integer versao_contrato
+        timestamptz criado_em
+        timestamptz publicado_em
+        integer tentativas
+        text ultimo_erro
+    }
+
+    evento_processado {
+        text consumidor PK
+        uuid evento_id PK, FK
+        timestamptz processado_em
+    }
+
+    notificacao {
+        uuid evento_id PK, FK
+        text mensagem
+        timestamptz criada_em
+    }

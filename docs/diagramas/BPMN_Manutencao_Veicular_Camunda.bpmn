@@ -1,0 +1,557 @@
+<?xml version='1.0' encoding='utf-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_TCC_Manutencao" targetNamespace="https://unifei.br/tcc/manutencao" exporter="Camunda Modeler" exporterVersion="5.53.0">
+  <bpmn:message id="Msg_Solicitacao" name="Solicitação de atendimento"/>
+  <bpmn:message id="Msg_Orcamento" name="Orçamento disponibilizado"/>
+  <bpmn:message id="Msg_Decisao" name="Decisão do cliente"/>
+  <bpmn:message id="Msg_Conclusao" name="Conclusão comunicada"/>
+  <bpmn:collaboration id="Collaboration_Manutencao">
+    <bpmn:participant id="Participant_Cliente" name="Cliente"/>
+    <bpmn:participant id="Participant_Oficina" name="Oficina / Sistema de manutenção" processRef="Process_Manutencao"/>
+    <bpmn:messageFlow id="M01" name="Solicitação" sourceRef="Participant_Cliente" targetRef="Start_Atendimento"/>
+    <bpmn:messageFlow id="M02" name="Orçamento" sourceRef="Task_NotificarOrcamento" targetRef="Participant_Cliente"/>
+    <bpmn:messageFlow id="M03" name="Aprovação ou reprovação" sourceRef="Participant_Cliente" targetRef="Catch_Resposta"/>
+    <bpmn:messageFlow id="M04" name="Aviso de conclusão" sourceRef="Task_NotificarConclusao" targetRef="Participant_Cliente"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Manutencao" name="Processo principal de manutenção veicular — versão revisada" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Oficina">
+      <bpmn:lane id="Lane_Sistema" name="Sistema de Manutenção">
+        <bpmn:flowNodeRef>Task_RegistrarOS</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotificarOrcamento</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_Resposta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Aprovado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RegistrarReprovacao</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Revisar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CancelarOS</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Cancelado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VerificarEstoque</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Disponibilidade</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReservarPecas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotificarConclusao</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_PagamentoConfirmado</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Mecanico" name="Mecânico / Técnico">
+        <bpmn:flowNodeRef>Task_Relato</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Diagnostico</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Orcamento</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RevisarOrcamento</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Pecas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SolicitarPecas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ConfirmarChegada</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_MergePecas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Reparo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_TesteFinal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_TesteAprovado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Concluir</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Recepcao" name="Recepção / Entrega">
+        <bpmn:flowNodeRef>Start_Atendimento</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AbrirOS</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Entregar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Entregue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Cobrar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RegistrarPagamento</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AguardarRegularizacao</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Atendimento" name="Solicitação de atendimento">
+      <bpmn:messageEventDefinition id="MessageDefinition_Start" messageRef="Msg_Solicitacao"/>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_AbrirOS" name="Cadastrar veículo e abrir OS">
+      <bpmn:documentation>Persistir identificação da OS, veículo, solicitante, responsável e data/hora de abertura.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_RegistrarOS" name="Persistir abertura da OS">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Relato" name="Registrar relato do cliente">
+      <bpmn:documentation>Persistir relato, responsável e data/hora.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Diagnostico" name="Realizar e registrar diagnóstico">
+      <bpmn:documentation>Persistir diagnóstico, responsável, data/hora e resultado. O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Orcamento" name="Elaborar e registrar orçamento">
+      <bpmn:documentation>Persistir orçamento e sua versão antes de enviar ao cliente. O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_NotificarOrcamento" name="Disponibilizar orçamento e notificar cliente">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Catch_Resposta" name="Resposta do cliente">
+      <bpmn:messageEventDefinition id="MessageDefinition_Decisao" messageRef="Msg_Decisao"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Gateway_Aprovado" name="Aprovado?"/>
+    <bpmn:serviceTask id="Task_RegistrarReprovacao" name="Persistir reprovação">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Revisar" name="Revisar?"/>
+    <bpmn:userTask id="Task_RevisarOrcamento" name="Revisar e registrar orçamento">
+      <bpmn:documentation>Persistir nova versão do orçamento e motivação da revisão.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_CancelarOS" name="Registrar cancelamento da OS">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Cancelado" name="Cancelado"/>
+    <bpmn:exclusiveGateway id="Gateway_Pecas" name="Necessidade de peças?"/>
+    <bpmn:task id="Task_VerificarEstoque" name="Verificar disponibilidade das peças">
+      <bpmn:documentation>A verificação de disponibilidade pode ser manual ou apoiada pelo sistema, sem exigir integração com um módulo completo de estoque.</bpmn:documentation>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Disponibilidade" name="Peças disponíveis?"/>
+    <bpmn:userTask id="Task_SolicitarPecas" name="Solicitar reposição de peças">
+      <bpmn:documentation>Persistir solicitação de reposição e itens necessários.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_ConfirmarChegada" name="Confirmar chegada das peças">
+      <bpmn:documentation>Persistir confirmação de recebimento ou disponibilização dos itens antes de reservar.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:task id="Task_ReservarPecas" name="Reservar peças necessárias">
+      <bpmn:documentation>Persistir itens e quantidades reservados para a OS.</bpmn:documentation>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_MergePecas"/>
+    <bpmn:userTask id="Task_Reparo" name="Executar e registrar etapas do reparo">
+      <bpmn:documentation>Cada etapa executada do reparo precisa ter registro persistido, incluindo responsável, data/hora, procedimentos e peças efetivamente utilizadas. Pode receber várias evidências opcionais enquanto é executada. O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_TesteFinal" name="Realizar e registrar teste final">
+      <bpmn:documentation>Persistir resultado do teste e seu responsável. Se não aprovado, retornar à execução/ajuste do reparo. O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_TesteAprovado" name="Teste aprovado?"/>
+    <bpmn:userTask id="Task_Concluir" name="Concluir serviço">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_NotificarConclusao" name="Persistir conclusão e notificar cliente">
+      <bpmn:documentation>O sistema deve persistir o registro da atividade e a mudança de estado, quando houver, associados à ordem de serviço. Metadados obrigatórios: identificador da OS, etapa/atividade, profissional responsável ou ator, data/hora e descrição/resultado. Registrar peças efetivamente utilizadas quando aplicável. É opcional anexar fotos e vídeos durante a etapa; quando anexados, os arquivos e seus vínculos à OS e à etapa precisam ser persistidos.</bpmn:documentation>
+    </bpmn:serviceTask>
+    <bpmn:manualTask id="Task_Cobrar" name="Cobrar fora do sistema (Pix, dinheiro ou cartão)">
+      <bpmn:documentation>Após a conclusão e o aviso ao cliente, a recepção cobra o serviço. O cliente paga por Pix, dinheiro ou cartão fora do sistema.</bpmn:documentation>
+    </bpmn:manualTask>
+    <bpmn:userTask id="Task_RegistrarPagamento" name="Registrar confirmação ou pendência do pagamento">
+      <bpmn:documentation>A recepção registra a situação na OS. Ao confirmar, informa o valor recebido e a forma de pagamento. O sistema identifica o atendente autenticado e registra data e hora. Sem confirmação, a entrega permanece pendente.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_PagamentoConfirmado" name="Pagamento confirmado na OS?">
+      <bpmn:documentation>O sistema verifica se existe uma confirmação da recepção para a própria OS. O ramo Sim libera a entrega. O ramo Não mantém a OS em espera.</bpmn:documentation>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_AguardarRegularizacao" name="Aguardar regularização com o cliente">
+      <bpmn:documentation>Manter a entrega pendente. Quando o cliente regularizar o pagamento fora do sistema, a recepção volta ao registro da mesma OS.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Entregar" name="Entregar veículo e registrar entrega">
+      <bpmn:documentation>Verificar a confirmação do pagamento da própria OS antes de registrar a entrega, o atendente e o instante de encerramento.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_Entregue" name="Atendimento encerrado"/>
+    <bpmn:sequenceFlow id="F01" sourceRef="Start_Atendimento" targetRef="Task_AbrirOS"/>
+    <bpmn:sequenceFlow id="F02" sourceRef="Task_AbrirOS" targetRef="Task_RegistrarOS"/>
+    <bpmn:sequenceFlow id="F03" sourceRef="Task_RegistrarOS" targetRef="Task_Relato"/>
+    <bpmn:sequenceFlow id="F04" sourceRef="Task_Relato" targetRef="Task_Diagnostico"/>
+    <bpmn:sequenceFlow id="F05" sourceRef="Task_Diagnostico" targetRef="Task_Orcamento"/>
+    <bpmn:sequenceFlow id="F06" sourceRef="Task_Orcamento" targetRef="Task_NotificarOrcamento"/>
+    <bpmn:sequenceFlow id="F13" name="Novo orçamento" sourceRef="Task_RevisarOrcamento" targetRef="Task_NotificarOrcamento"/>
+    <bpmn:sequenceFlow id="F07" sourceRef="Task_NotificarOrcamento" targetRef="Catch_Resposta"/>
+    <bpmn:sequenceFlow id="F08" sourceRef="Catch_Resposta" targetRef="Gateway_Aprovado"/>
+    <bpmn:sequenceFlow id="F09" name="Sim" sourceRef="Gateway_Aprovado" targetRef="Gateway_Pecas"/>
+    <bpmn:sequenceFlow id="F10" name="Não" sourceRef="Gateway_Aprovado" targetRef="Task_RegistrarReprovacao"/>
+    <bpmn:sequenceFlow id="F11" sourceRef="Task_RegistrarReprovacao" targetRef="Gateway_Revisar"/>
+    <bpmn:sequenceFlow id="F12" name="Sim" sourceRef="Gateway_Revisar" targetRef="Task_RevisarOrcamento"/>
+    <bpmn:sequenceFlow id="F14" name="Não" sourceRef="Gateway_Revisar" targetRef="Task_CancelarOS"/>
+    <bpmn:sequenceFlow id="F15" sourceRef="Task_CancelarOS" targetRef="End_Cancelado"/>
+    <bpmn:sequenceFlow id="F16" name="Sim" sourceRef="Gateway_Pecas" targetRef="Task_VerificarEstoque"/>
+    <bpmn:sequenceFlow id="F17" name="Não" sourceRef="Gateway_Pecas" targetRef="Gateway_MergePecas"/>
+    <bpmn:sequenceFlow id="F18" sourceRef="Task_VerificarEstoque" targetRef="Gateway_Disponibilidade"/>
+    <bpmn:sequenceFlow id="F19" name="Sim" sourceRef="Gateway_Disponibilidade" targetRef="Task_ReservarPecas"/>
+    <bpmn:sequenceFlow id="F20" name="Não" sourceRef="Gateway_Disponibilidade" targetRef="Task_SolicitarPecas"/>
+    <bpmn:sequenceFlow id="F21" sourceRef="Task_SolicitarPecas" targetRef="Task_ConfirmarChegada"/>
+    <bpmn:sequenceFlow id="F22" sourceRef="Task_ConfirmarChegada" targetRef="Task_ReservarPecas"/>
+    <bpmn:sequenceFlow id="F23" sourceRef="Task_ReservarPecas" targetRef="Gateway_MergePecas"/>
+    <bpmn:sequenceFlow id="F24" sourceRef="Gateway_MergePecas" targetRef="Task_Reparo"/>
+    <bpmn:sequenceFlow id="F28" name="Não" sourceRef="Gateway_TesteAprovado" targetRef="Task_Reparo"/>
+    <bpmn:sequenceFlow id="F25" sourceRef="Task_Reparo" targetRef="Task_TesteFinal"/>
+    <bpmn:sequenceFlow id="F26" sourceRef="Task_TesteFinal" targetRef="Gateway_TesteAprovado"/>
+    <bpmn:sequenceFlow id="F27" name="Sim" sourceRef="Gateway_TesteAprovado" targetRef="Task_Concluir"/>
+    <bpmn:sequenceFlow id="F29" sourceRef="Task_Concluir" targetRef="Task_NotificarConclusao"/>
+    <bpmn:sequenceFlow id="F30" sourceRef="Task_NotificarConclusao" targetRef="Task_Cobrar"/>
+    <bpmn:sequenceFlow id="F31" sourceRef="Task_Entregar" targetRef="End_Entregue"/>
+    <bpmn:sequenceFlow id="F32" sourceRef="Task_Cobrar" targetRef="Task_RegistrarPagamento"/>
+    <bpmn:sequenceFlow id="F33" sourceRef="Task_RegistrarPagamento" targetRef="Gateway_PagamentoConfirmado"/>
+    <bpmn:sequenceFlow id="F34" sourceRef="Gateway_PagamentoConfirmado" targetRef="Task_Entregar" name="Sim"/>
+    <bpmn:sequenceFlow id="F35" sourceRef="Gateway_PagamentoConfirmado" targetRef="Task_AguardarRegularizacao" name="Não"/>
+    <bpmn:sequenceFlow id="F36" sourceRef="Task_AguardarRegularizacao" targetRef="Task_RegistrarPagamento" name="Regularizado"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Manutencao_Revisado">
+    <bpmndi:BPMNPlane id="Plane_Manutencao_Revisado" bpmnElement="Collaboration_Manutencao">
+      <bpmndi:BPMNShape id="DI_Participant_Cliente" bpmnElement="Participant_Cliente" isHorizontal="true">
+        <dc:Bounds x="160" y="55" width="6230" height="95"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Participant_Oficina" bpmnElement="Participant_Oficina" isHorizontal="true" isExpanded="true">
+        <dc:Bounds x="160" y="185" width="6230" height="935"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Lane_Sistema" bpmnElement="Lane_Sistema" isHorizontal="true" isExpanded="true">
+        <dc:Bounds x="230" y="690" width="6160" height="430"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Lane_Mecanico" bpmnElement="Lane_Mecanico" isHorizontal="true" isExpanded="true">
+        <dc:Bounds x="230" y="330" width="6160" height="360"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Lane_Recepcao" bpmnElement="Lane_Recepcao" isHorizontal="true" isExpanded="true">
+        <dc:Bounds x="230" y="185" width="6160" height="145"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Start_Atendimento" bpmnElement="Start_Atendimento">
+        <dc:Bounds x="315" y="237" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="258" y="275" width="150" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_AbrirOS" bpmnElement="Task_AbrirOS">
+        <dc:Bounds x="375" y="216" width="172" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_RegistrarOS" bpmnElement="Task_RegistrarOS">
+        <dc:Bounds x="590" y="784" width="188" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Relato" bpmnElement="Task_Relato">
+        <dc:Bounds x="822" y="422" width="160" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Diagnostico" bpmnElement="Task_Diagnostico">
+        <dc:Bounds x="1010" y="422" width="177" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Orcamento" bpmnElement="Task_Orcamento">
+        <dc:Bounds x="1210" y="422" width="180" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_NotificarOrcamento" bpmnElement="Task_NotificarOrcamento">
+        <dc:Bounds x="1440" y="784" width="183" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Catch_Resposta" bpmnElement="Catch_Resposta">
+        <dc:Bounds x="1650" y="805" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1625" y="845" width="110" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_Aprovado" bpmnElement="Gateway_Aprovado" isMarkerVisible="true">
+        <dc:Bounds x="1730" y="796" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1717" y="857" width="95" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_RegistrarReprovacao" bpmnElement="Task_RegistrarReprovacao">
+        <dc:Bounds x="1850" y="964" width="170" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_Revisar" bpmnElement="Gateway_Revisar" isMarkerVisible="true">
+        <dc:Bounds x="2070" y="973" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2060" y="1031" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_RevisarOrcamento" bpmnElement="Task_RevisarOrcamento">
+        <dc:Bounds x="1960" y="568" width="172" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_CancelarOS" bpmnElement="Task_CancelarOS">
+        <dc:Bounds x="2260" y="965" width="177" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_End_Cancelado" bpmnElement="End_Cancelado">
+        <dc:Bounds x="2475" y="984" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2455" y="1028" width="95" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_Pecas" bpmnElement="Gateway_Pecas" isMarkerVisible="true">
+        <dc:Bounds x="2295" y="433" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2278" y="494" width="104" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_VerificarEstoque" bpmnElement="Task_VerificarEstoque">
+        <dc:Bounds x="2510" y="784" width="184" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_Disponibilidade" bpmnElement="Gateway_Disponibilidade" isMarkerVisible="true">
+        <dc:Bounds x="2750" y="796" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2715" y="854" width="124" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_SolicitarPecas" bpmnElement="Task_SolicitarPecas">
+        <dc:Bounds x="2950" y="568" width="178" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_ConfirmarChegada" bpmnElement="Task_ConfirmarChegada">
+        <dc:Bounds x="3180" y="568" width="172" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_ReservarPecas" bpmnElement="Task_ReservarPecas">
+        <dc:Bounds x="3290" y="784" width="178" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_MergePecas" bpmnElement="Gateway_MergePecas" isMarkerVisible="true">
+        <dc:Bounds x="3590" y="433" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Reparo" bpmnElement="Task_Reparo">
+        <dc:Bounds x="3730" y="422" width="180" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_TesteFinal" bpmnElement="Task_TesteFinal">
+        <dc:Bounds x="3970" y="422" width="180" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_TesteAprovado" bpmnElement="Gateway_TesteAprovado" isMarkerVisible="true">
+        <dc:Bounds x="4210" y="433" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4175" y="492" width="124" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Concluir" bpmnElement="Task_Concluir">
+        <dc:Bounds x="4370" y="422" width="145" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_NotificarConclusao" bpmnElement="Task_NotificarConclusao">
+        <dc:Bounds x="4560" y="784" width="178" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_Entregar" bpmnElement="Task_Entregar">
+        <dc:Bounds x="5980" y="216" width="178" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_End_Entregue" bpmnElement="End_Entregue">
+        <dc:Bounds x="6230" y="237" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6165" y="275" width="165" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_F01" bpmnElement="F01">
+        <di:waypoint x="351" y="255"/>
+        <di:waypoint x="375" y="255"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F02" bpmnElement="F02">
+        <di:waypoint x="547" y="255"/>
+        <di:waypoint x="565" y="255"/>
+        <di:waypoint x="565" y="823"/>
+        <di:waypoint x="590" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F03" bpmnElement="F03">
+        <di:waypoint x="778" y="823"/>
+        <di:waypoint x="796" y="823"/>
+        <di:waypoint x="796" y="461"/>
+        <di:waypoint x="822" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F04" bpmnElement="F04">
+        <di:waypoint x="982" y="461"/>
+        <di:waypoint x="1010" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F05" bpmnElement="F05">
+        <di:waypoint x="1187" y="461"/>
+        <di:waypoint x="1210" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F06" bpmnElement="F06">
+        <di:waypoint x="1390" y="461"/>
+        <di:waypoint x="1414" y="461"/>
+        <di:waypoint x="1414" y="823"/>
+        <di:waypoint x="1440" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F07" bpmnElement="F07">
+        <di:waypoint x="1623" y="823"/>
+        <di:waypoint x="1650" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F08" bpmnElement="F08">
+        <di:waypoint x="1686" y="823"/>
+        <di:waypoint x="1730" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F09" bpmnElement="F09">
+        <di:waypoint x="1784" y="823"/>
+        <di:waypoint x="2220" y="823"/>
+        <di:waypoint x="2220" y="460"/>
+        <di:waypoint x="2295" y="460"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2170" y="801" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F10" bpmnElement="F10">
+        <di:waypoint x="1757" y="850"/>
+        <di:waypoint x="1757" y="1000"/>
+        <di:waypoint x="1850" y="1000"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1760" y="876" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F11" bpmnElement="F11">
+        <di:waypoint x="2020" y="1000"/>
+        <di:waypoint x="2070" y="1000"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F12" bpmnElement="F12">
+        <di:waypoint x="2097" y="973"/>
+        <di:waypoint x="2097" y="674"/>
+        <di:waypoint x="2046" y="674"/>
+        <di:waypoint x="2046" y="644"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2103" y="734" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F13" bpmnElement="F13">
+        <di:waypoint x="2046" y="568"/>
+        <di:waypoint x="2046" y="365"/>
+        <di:waypoint x="1598" y="365"/>
+        <di:waypoint x="1598" y="784"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1720" y="338" width="125" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F14" bpmnElement="F14">
+        <di:waypoint x="2124" y="1000"/>
+        <di:waypoint x="2260" y="1001"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2160" y="977" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F15" bpmnElement="F15">
+        <di:waypoint x="2437" y="1001"/>
+        <di:waypoint x="2475" y="1002"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F16" bpmnElement="F16">
+        <di:waypoint x="2322" y="487"/>
+        <di:waypoint x="2322" y="823"/>
+        <di:waypoint x="2510" y="823"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2330" y="708" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F17" bpmnElement="F17">
+        <di:waypoint x="2349" y="460"/>
+        <di:waypoint x="3590" y="460"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2390" y="438" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F18" bpmnElement="F18">
+        <di:waypoint x="2694" y="823"/>
+        <di:waypoint x="2750" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F19" bpmnElement="F19">
+        <di:waypoint x="2804" y="823"/>
+        <di:waypoint x="3290" y="823"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2880" y="797" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F20" bpmnElement="F20">
+        <di:waypoint x="2777" y="796"/>
+        <di:waypoint x="2777" y="606"/>
+        <di:waypoint x="2950" y="606"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2810" y="676" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F21" bpmnElement="F21">
+        <di:waypoint x="3128" y="606"/>
+        <di:waypoint x="3180" y="606"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F22" bpmnElement="F22">
+        <di:waypoint x="3352" y="606"/>
+        <di:waypoint x="3379" y="606"/>
+        <di:waypoint x="3379" y="784"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F23" bpmnElement="F23">
+        <di:waypoint x="3468" y="823"/>
+        <di:waypoint x="3617" y="823"/>
+        <di:waypoint x="3617" y="487"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F24" bpmnElement="F24">
+        <di:waypoint x="3644" y="460"/>
+        <di:waypoint x="3730" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F25" bpmnElement="F25">
+        <di:waypoint x="3910" y="461"/>
+        <di:waypoint x="3970" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F26" bpmnElement="F26">
+        <di:waypoint x="4150" y="461"/>
+        <di:waypoint x="4210" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F27" bpmnElement="F27">
+        <di:waypoint x="4264" y="460"/>
+        <di:waypoint x="4370" y="461"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4284" y="436" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F28" bpmnElement="F28">
+        <di:waypoint x="4237" y="433"/>
+        <di:waypoint x="4237" y="365"/>
+        <di:waypoint x="3820" y="365"/>
+        <di:waypoint x="3820" y="422"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4170" y="339" width="45" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F29" bpmnElement="F29">
+        <di:waypoint x="4515" y="461"/>
+        <di:waypoint x="4535" y="461"/>
+        <di:waypoint x="4535" y="823"/>
+        <di:waypoint x="4560" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F30" bpmnElement="F30">
+        <di:waypoint x="4738" y="823"/>
+        <di:waypoint x="4766" y="823"/>
+        <di:waypoint x="4766" y="255"/>
+        <di:waypoint x="4810" y="255"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_M01" bpmnElement="M01">
+        <di:waypoint x="333" y="150"/>
+        <di:waypoint x="333" y="237"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="341" y="190" width="95" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_M02" bpmnElement="M02">
+        <di:waypoint x="1531" y="784"/>
+        <di:waypoint x="1531" y="150"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1575" y="523" width="110" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_M03" bpmnElement="M03">
+        <di:waypoint x="1668" y="150"/>
+        <di:waypoint x="1668" y="805"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1676" y="390" width="155" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_M04" bpmnElement="M04">
+        <di:waypoint x="4649" y="784"/>
+        <di:waypoint x="4649" y="150"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4660" y="390" width="145" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DI_Task_Cobrar" bpmnElement="Task_Cobrar">
+        <dc:Bounds x="4810" y="216" width="178" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_RegistrarPagamento" bpmnElement="Task_RegistrarPagamento">
+        <dc:Bounds x="5080" y="216" width="212" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Gateway_PagamentoConfirmado" bpmnElement="Gateway_PagamentoConfirmado" isMarkerVisible="true">
+        <dc:Bounds x="5550" y="796" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5490" y="862" width="172" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Task_AguardarRegularizacao" bpmnElement="Task_AguardarRegularizacao">
+        <dc:Bounds x="5480" y="216" width="194" height="78"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_F31" bpmnElement="F31">
+        <di:waypoint x="6158" y="255"/>
+        <di:waypoint x="6230" y="255"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F32" bpmnElement="F32">
+        <di:waypoint x="4988" y="255"/>
+        <di:waypoint x="5080" y="255"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F33" bpmnElement="F33">
+        <di:waypoint x="5186" y="294"/>
+        <di:waypoint x="5186" y="823"/>
+        <di:waypoint x="5550" y="823"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F34" bpmnElement="F34">
+        <di:waypoint x="5604" y="823"/>
+        <di:waypoint x="6069" y="823"/>
+        <di:waypoint x="6069" y="294"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5680" y="795" width="34" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F35" bpmnElement="F35">
+        <di:waypoint x="5577" y="796"/>
+        <di:waypoint x="5577" y="294"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5586" y="710" width="40" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F36" bpmnElement="F36">
+        <di:waypoint x="5480" y="255"/>
+        <di:waypoint x="5292" y="255"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5310" y="227" width="115" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
